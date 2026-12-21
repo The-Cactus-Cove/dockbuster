@@ -168,3 +168,7 @@ docs/libreelec-setup.md         playback box setup
 cad/                            stand models
 photos/                         build photos
 ```
+
+## License
+
+[MIT](LICENSE)
