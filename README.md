@@ -74,8 +74,8 @@ flowchart LR
 | Part | Notes |
 |---|---|
 | NTAG213 or NTAG215 stickers, about 25 mm round | One per DVD, plus spares. |
-| 3D-printed stand | See [`cad/`](cad/). |
-| M2.5 standoffs and screws (Pi), M2/M3 screws (ESP32, PN532, OLED) | Add heat-set inserts if printing. |
+| 3D-printed stand | STLs, print settings and assembly steps are in [`cad/`](cad/). |
+| Screws, heat-set inserts, zip tie | See the [stand's hardware list](cad/README.md#buy-these). |
 
 ## Wiring
 
@@ -149,7 +149,7 @@ To reduce burn-in, the idle text also shifts by one pixel each minute.
 Coming soon. See [`home-assistant/`](home-assistant/).
 
 ### 4. Tagging your library
-1. Stick an NFC tag inside the DVD case, behind the cover insert near the spine, where it lines up with the reader.
+1. Stick an NFC tag at the center of the DVD case's back cover, behind the paper insert, where it lines up with the reader.
 2. Set the case on the dock. The tag appears in Home Assistant under **Settings → Tags**.
 3. Rename the tag to the movie's **exact** title as it appears in Jellyfin.
 
@@ -165,7 +165,7 @@ esphome/
   secrets.example.yaml          copy to secrets.yaml (git-ignored)
 home-assistant/                 automations, scripts, rest_command (coming soon)
 docs/libreelec-setup.md         playback box setup
-cad/                            stand models
+cad/                            3D-printable stand: STLs, OpenSCAD source, build guide
 photos/                         build photos
 ```
 
