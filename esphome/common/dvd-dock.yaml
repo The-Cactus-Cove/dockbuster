@@ -1,0 +1,152 @@
+# Shared config for every DVD dock (ESP32 + PN532 NFC reader + SSD1306 OLED).
+# Each dock has a small device file that sets `name` / `friendly_name`,
+# its own API key, and includes this file as a package.
+#
+# Wiring (see README):
+#   PN532 (I2C mode)  SDA -> GPIO21, SCL -> GPIO22
+#   OLED  (SSD1306)   SDA -> GPIO16, SCL -> GPIO17
+#   Both powered from the ESP32's 3.3V pin (never 5V)
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: wemos_d1_mini32
+
+logger:
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret iot_wifi_ssid
+  password: !secret iot_wifi_password
+
+# Home Assistant tells the dock what to show via these actions:
+#   esphome.<name>_show_playing  (movie: string)
+#   esphome.<name>_show_idle
+api:
+  actions:
+    - action: show_playing
+      variables:
+        movie: string
+      then:
+        - lambda: |-
+            id(title) = movie;
+            id(mode) = 1;
+            id(shown_at) = millis();
+        - component.update: oled
+    - action: show_idle
+      then:
+        - lambda: 'id(mode) = 0;'
+        - component.update: oled
+
+# Two separate I2C buses, so the OLED and the PN532 each get their own
+# pins and no wire has to be split.
+i2c:
+  - id: bus_nfc
+    sda: GPIO21
+    scl: GPIO22
+    scan: true   # log should show 0x24
+  - id: bus_oled
+    sda: GPIO16
+    scl: GPIO17
+    scan: true   # log should show 0x3C
+
+pn532_i2c:
+  i2c_id: bus_nfc
+  update_interval: 1s
+  on_tag:
+    - homeassistant.tag_scanned: !lambda 'return x;'
+
+globals:
+  - id: mode            # 0 = idle prompt, 1 = "Playing…", 2 = blank
+    type: int
+    initial_value: '0'
+  - id: title
+    type: std::string
+    initial_value: '""'
+  - id: shown_at
+    type: uint32_t
+    initial_value: '0'
+
+# Screen on/off from Home Assistant (burn-in protection). Off = draw nothing;
+# unlit OLED pixels don't wear. The dock still reads tags while it's off.
+switch:
+  - platform: template
+    name: "OLED screen"
+    id: oled_on
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_ON
+    turn_on_action:
+      - component.update: oled
+    turn_off_action:
+      - component.update: oled
+
+number:
+  - platform: template
+    name: "OLED brightness"
+    optimistic: true
+    restore_value: true
+    initial_value: 50
+    min_value: 5
+    max_value: 100
+    step: 5
+    unit_of_measurement: "%"
+    set_action:
+      - lambda: 'id(oled).set_brightness(x / 100.0);'
+
+font:
+  - file: "gfonts://Roboto"
+    id: f
+    size: 14
+  - file: "gfonts://Roboto"
+    id: f_small
+    size: 12
+
+display:
+  - platform: ssd1306_i2c
+    id: oled
+    i2c_id: bus_oled
+    model: "SSD1306 128x64"
+    address: 0x3C
+    update_interval: 1s
+    lambda: |-
+      if (!id(oled_on).state) return;     // screen switched off from HA
+
+      const uint32_t PLAYING_MS = 5000;   // how long "Playing…" stays up
+      if (id(mode) == 1 && millis() - id(shown_at) > PLAYING_MS) id(mode) = 2;
+      if (id(mode) == 2) return;          // blank while the movie plays
+
+      // shift 1 px each minute so the idle text doesn't burn in
+      int dx = (int)((millis() / 60000) % 3) - 1;
+
+      // centered word-wrap, up to 3 lines
+      auto wrap = [&](display::BaseFont *fnt, int y, int line_h, const std::string &s) {
+        std::vector<std::string> lines;
+        std::string cur;
+        size_t i = 0;
+        while (i <= s.size()) {
+          size_t j = s.find(' ', i);
+          if (j == std::string::npos) j = s.size();
+          std::string word = s.substr(i, j - i);
+          std::string trial = cur.empty() ? word : cur + " " + word;
+          int x1, y1, w, h;
+          it.get_text_bounds(0, 0, trial.c_str(), fnt, display::TextAlign::TOP_LEFT, &x1, &y1, &w, &h);
+          if (w > 124 && !cur.empty()) { lines.push_back(cur); cur = word; }
+          else cur = trial;
+          i = j + 1;
+        }
+        if (!cur.empty()) lines.push_back(cur);
+        for (size_t n = 0; n < lines.size() && n < 3; n++)
+          it.print(64 + dx, y + n * line_h, fnt, display::TextAlign::TOP_CENTER, lines[n].c_str());
+      };
+
+      if (id(mode) == 0) {
+        wrap(id(f), 8, 17, "Place a DVD case on the stand to play");
+      } else {
+        it.print(64 + dx, 0, id(f), display::TextAlign::TOP_CENTER, "Playing");
+        wrap(id(f_small), 20, 14, id(title));
+      }

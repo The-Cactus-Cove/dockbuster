@@ -1,0 +1,11 @@
+# Secrets
+secrets.yaml
+
+# ESPHome build output
+.esphome/
+**/.esphome/
+
+# Editor / OS clutter
+.DS_Store
+*.swp
+.vscode/
