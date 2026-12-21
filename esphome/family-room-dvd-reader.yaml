@@ -1,0 +1,11 @@
+substitutions:
+  name: family-room-dvd-reader
+  friendly_name: Family Room DVD Reader
+  area: Family Room
+
+packages:
+  dock: !include common/dvd-dock.yaml
+
+api:
+  encryption:
+    key: !secret family_room_dock_api_key

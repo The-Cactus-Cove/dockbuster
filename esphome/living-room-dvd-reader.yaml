@@ -1,6 +1,7 @@
 substitutions:
   name: living-room-dvd-reader
   friendly_name: Living Room DVD Reader
+  area: Living Room
 
 packages:
   dock: !include common/dvd-dock.yaml

@@ -9,7 +9,9 @@
 
 esphome:
   name: ${name}
+  name_add_mac_suffix: false
   friendly_name: ${friendly_name}
+  area: ${friendly_name}
 
 esp32:
   board: wemos_d1_mini32
@@ -18,7 +20,7 @@ logger:
 
 ota:
   - platform: esphome
-    password: !secret ota_password
+    encryption:
 
 wifi:
   ssid: !secret iot_wifi_ssid
